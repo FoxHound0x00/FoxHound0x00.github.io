@@ -1,6 +1,7 @@
-title: Sudhanva M. Athreya
+title: Sud Athreya
 description: Sud's personal website.
 url: https://foxhound0x00.github.io
 permalink: /blog/:year/:month/:day/:title/
 plugins:
   - jekyll-feed
+  - jekyll-sitemap
