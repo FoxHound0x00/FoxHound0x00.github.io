@@ -20,7 +20,28 @@
         a {
             color: #0066cc;
         }
+
+        img {
+            display: block;
+            margin: 24px auto;
+            max-width: 100%;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+        }
+
+        img.narrow {
+            max-width: 380px;
+        }
+
+        figcaption, .caption {
+            text-align: center;
+            font-size: 14px;
+            color: #444;
+            margin-top: -14px;
+            margin-bottom: 24px;
+        }
     </style>
+    {% if page.extra_css %}<style>{{ page.extra_css }}</style>{% endif %}
 </head>
 
 <body>
