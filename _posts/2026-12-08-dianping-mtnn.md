@@ -46,7 +46,7 @@ Hook one of those with a real path and you have your model.
 
 Then the app greeted me with this:
 
-<img src="/assets/img/dianping-captcha.png" class="narrow" alt="Dianping slider captcha on the emulator">
+<img src="/assets/img/dianping-captcha.webp" width="760" height="1647" loading="lazy" class="narrow" alt="Dianping slider captcha on the emulator">
 <p class="caption"><em>请拖动下方滑块完成拼图: "drag the slider to complete the puzzle." The weird captcha wall, on a headless emulator, in Chinese. Lots of Chinese text is the only thing I love the most.</em></p>
 
 - Death #1, seconds after launch: the **Patrons crash SDK**'s signal handler uses a Thumb-mode `sa_restorer` stub the ARM translator refuses to execute → ART aborts → app gone. Stub `Patrons.nativeInit` to return `true` and it survives. The crash SDK defeats itself.
@@ -98,7 +98,7 @@ A flatbuffer file starts with a u32 root-table offset, then a *file identifier* 
 
 Here: u32 `28` (= the root table size), then data where the identifier should be. 
 
-<img src="/assets/img/dianping-mtnn-anatomy.png" alt="Annotated first 32 bytes of the MTNN model file">
+<img src="/assets/img/dianping-mtnn-anatomy.webp" width="3216" height="667" loading="lazy" alt="Annotated first 32 bytes of the MTNN model file">
 <p class="caption"><em>The first 32 bytes, annotated. Everything a flatbuffer needs, except the four bytes stock tools check.</em></p>
 
 Claude was like "This looks familiar!"
@@ -108,16 +108,16 @@ Claude was like "This looks familiar!"
 
 LLM's guess isn't proof to me. A ton of formats start with a u32.... But upon closer inpection I found this.
 
-<img src="/assets/img/dianping-fix-1-shim.png" alt="Disassembly of nativeCreateNetFromFile in libmtnncore.so: a single call into libMNN">
+<img src="/assets/img/dianping-fix-1-shim.webp" width="1500" height="1050" loading="lazy" alt="Disassembly of nativeCreateNetFromFile in libmtnncore.so: a single call into libMNN">
 
 The Java door: `nativeCreateNetFromFile`.
 A tiny 58-byte errand boy which just calls `libMNN.so`, Meituan's fork of Alibaba's engine, where the real parsing lives....
 
-<img src="/assets/img/dianping-fix-2-fork.png" alt="Disassembly of MNN::Interpreter::createFromFile in Meituan's libMNN.so: open, read, merge, build, no verification call">
+<img src="/assets/img/dianping-fix-2-fork.webp" width="1500" height="1700" loading="lazy" alt="Disassembly of MNN::Interpreter::createFromFile in Meituan's libMNN.so: open, read, merge, build, no verification call">
 
 Same walk inside the fork (which also ships its own `createFromMtnnFile` / `createFromMtnnBuffer`): open, read, merge, build. No detours.
 
-<img src="/assets/img/dianping-fix-3-stock.png" alt="Stock MNN source: createFromBufferInternal calls checkNet, which runs VerifyNetBuffer before building the graph">
+<img src="/assets/img/dianping-fix-3-stock.webp" width="1800" height="620" loading="lazy" alt="Stock MNN source: createFromBufferInternal calls checkNet, which runs VerifyNetBuffer before building the graph">
 
 Stock MNN makes the same walk but stops at this gate first, before a single tensor gets built. The fork deleted the call.
 
@@ -125,7 +125,7 @@ Stock MNN makes the same walk but stops at this gate first, before a single tens
 
 Extraction from here is simple. The official `MNN` runtime never checks the identifier:
 
-<img src="/assets/img/dianping-fix-4-extract.png" alt="Python REPL: pip MNN's load_as_dict eats the raw file. 934 tensors, 193,402 parameters">
+<img src="/assets/img/dianping-fix-4-extract.webp" width="1500" height="340" loading="lazy" alt="Python REPL: pip MNN's load_as_dict eats the raw file. 934 tensors, 193,402 parameters">
 
 ## What can be seen inside?
 
@@ -137,7 +137,7 @@ A lookup array: one row of learned numbers per ID. "dim-8" means each row is 8 n
 The model has no idea what a restaurant *is*. 
 It just has 8 trained numbers per restaurant ID, and "understanding restaurant 2745" means fetching row 2745.
 
-<img src="/assets/img/dianping-mtnn-lookup.png" alt="Python REPL over the extracted files: poi_name_id_embed_edge has shape [4001, 8] float32, p.nbytes 128032, the whole restaurant catalog; minute_diff_edge is [1441, 8]; 129 features carry alita.discretize rules; bucket_delivery_full_reduce_value's first boundaries are [0.0, 0.3, 1.0, 1.5, 2.0, 2.1], 22 cuts total">
+<img src="/assets/img/dianping-mtnn-lookup.webp" width="1500" height="560" loading="lazy" alt="Python REPL over the extracted files: poi_name_id_embed_edge has shape [4001, 8] float32, p.nbytes 128032, the whole restaurant catalog; minute_diff_edge is [1441, 8]; 129 features carry alita.discretize rules; bucket_delivery_full_reduce_value's first boundaries are [0.0, 0.3, 1.0, 1.5, 2.0, 2.1], 22 cuts total">
 <p class="caption"><em>No diagram, just the actual artifacts talking. The catalog is one 128 KB table where the restaurant ID is the row number, minute-of-day gets its own table, and the bucket ladders sit in plaintext JSON. Turn the world into row numbers, then fetch the rows.</em></p>
 
 With that, the census: **98 embedding tables, every single one dim-8, 18,789 rows total.** Most of the rest are bucket tables (the same trick for numbers), and the 129 plaintext ladders from Findings aren't just readable config, they're the row indexes the phone computes at runtime.
@@ -150,7 +150,7 @@ The only "real" vector input is 256 floats, and the *server* precomputes that an
 The phone doesn't compute embeddings at all. 
 Its whole job: turn the world into row numbers, then fetch the rows.
 
-<img src="/assets/img/dianping-mtnn-arch.png" alt="Python REPL, one session: the census (98 dim-8 tables, 18,789 rows, the [922, 32] dense layer, 791 int32 tensors), then the architecture: tensor.json declares 116 inputs and 2 outputs (ctr, cxr), 99 of the inputs bare ints; the manifest lists exactly 10 float weight tensors, model_foundation [922, 32] and [32, 64], two identical towers 64 → 32 → 64 with [64, 2] heads and [68, 1] gates, and base_layer_0_weights loads as a real (922, 32) numpy array">
+<img src="/assets/img/dianping-mtnn-arch.webp" width="1500" height="647" loading="lazy" alt="Python REPL, one session: the census (98 dim-8 tables, 18,789 rows, the [922, 32] dense layer, 791 int32 tensors), then the architecture: tensor.json declares 116 inputs and 2 outputs (ctr, cxr), 99 of the inputs bare ints; the manifest lists exactly 10 float weight tensors, model_foundation [922, 32] and [32, 64], two identical towers 64 → 32 → 64 with [64, 2] heads and [68, 1] gates, and base_layer_0_weights loads as a real (922, 32) numpy array">
 <p class="caption"><em>Same, but for the shape: every tensor name and dimension straight off the phone. One shared base, two identical towers, two numbers out. A production rank model is a pile of lookups and a thimble of MLP.</em></p>
 
 And the weights have scars. The 976 zero rows are one contiguous 950-row block at the tail: a row starts at zero and only moves when its restaurant ID shows up in training, so those are 976 restaurants nobody ever interacted with. A quarter of the item table, weightless.
@@ -159,10 +159,10 @@ The bucket table is sloppier. Its ladder in feature.json defines exactly 94 buck
 
 The file ships its own rap sheet: what training touched, and what the allocation wasted. You just have to know how to look.
 
-<img src="/assets/img/dianping-inside-scars.png" alt="Python REPL: 976 of 4,001 restaurant rows are all zeros; only 94 of 310 buckets ever received a gradient">
+<img src="/assets/img/dianping-inside-scars.webp" width="1500" height="340" loading="lazy" alt="Python REPL: 976 of 4,001 restaurant rows are all zeros; only 94 of 310 buckets ever received a gradient">
 
 ## Final Verdict
 
 Extracting a file only proves it was *delivered*. I wanted to know it *runs*. So on a native-ARM emulator, I drove the **exact production call path**, decoded from the obfuscated MTNN wrapper bytecode. The exact shipped file, same sha256, ran to completion *inside the running app, on the production runtime*; all inputs zeroed, so the two numbers at the bottom of the log are the model's built-in priors:
 
-<img src="/assets/img/dianping-micdrop-probe.png" alt="The real drive log from the running app: env init, net handle 2312622704, session 2111269632, 116 inputs filled, nativeRunSession → 0, ctr/cxr outputs">
+<img src="/assets/img/dianping-micdrop-probe.webp" width="1500" height="430" loading="lazy" alt="The real drive log from the running app: env init, net handle 2312622704, session 2111269632, 116 inputs filled, nativeRunSession → 0, ctr/cxr outputs">
